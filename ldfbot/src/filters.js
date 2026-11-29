@@ -44,14 +44,35 @@ const BANNED_WORDS = [
 
 // Word-boundary safe including common French accented letters
 const WORD_CHARS = 'a-zA-Z0-9àâäéèêëïîôöùûüçñÀÂÄÉÈÊËÏÎÔÖÙÛÜÇÑ';
-const AI_ACRONYM = new RegExp(`(?<![${WORD_CHARS}])ia(?![${WORD_CHARS}])`, 'i');
+
+// FR acronym: ia / IA / Ia / iA (standalone)
+const AI_ACRONYM_FR = new RegExp(`(?<![${WORD_CHARS}])ia(?![${WORD_CHARS}])`, 'i');
+// EN acronym: ai / AI / Ai / aI (standalone) — exclude after apostrophe so "j'ai", "qu'ai", "n'ai" don't trigger
+const AI_ACRONYM_EN = new RegExp(`(?<![${WORD_CHARS}'’])ai(?![${WORD_CHARS}])`, 'i');
+// Dotted form: a.i / A.I. / a.i.
+const AI_DOTTED = /(?<![a-zA-Z0-9])a\.i\.?/i;
+
+const BANNED_PHRASES = [
+  // FR
+  'intelligence artificielle',
+  'intelligences artificielles',
+  // EN
+  'artificial intelligence',
+  'artificial intelligences',
+];
 
 function escRx(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function matchBanned(content) {
-  if (AI_ACRONYM.test(content)) return 'IA';
+  if (AI_ACRONYM_FR.test(content)) return 'IA';
+  if (AI_ACRONYM_EN.test(content)) return 'AI';
+  if (AI_DOTTED.test(content)) return 'A.I.';
+  for (const p of BANNED_PHRASES) {
+    const rx = new RegExp(`(?<![${WORD_CHARS}])${escRx(p)}(?![${WORD_CHARS}])`, 'i');
+    if (rx.test(content)) return p;
+  }
   for (const w of BANNED_WORDS) {
     const rx = new RegExp(`(?<![${WORD_CHARS}])${escRx(w)}(?![${WORD_CHARS}])`, 'i');
     if (rx.test(content)) return w;
