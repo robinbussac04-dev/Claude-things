@@ -261,17 +261,45 @@ export async function closeTicket(interaction, env) {
   if (!channel) {
     return interaction.reply({ content: 'Salon introuvable.', flags: MessageFlags.Ephemeral });
   }
-  const ticket = getTicket(channel.id);
+
+  let ticket = getTicket(channel.id);
+
+  // FALLBACK: ticket was created before a redeploy that wiped data/,
+  // but the channel is still in one of the ticket categories. Reconstruct
+  // a best-effort ticket from the channel topic (which keeps opener id).
+  if (!ticket) {
+    const categoryIds = [
+      env.TICKET_CATEGORY_SUPPORT,
+      env.TICKET_CATEGORY_PURCHASE,
+      env.TICKET_CATEGORY_MEDIA,
+    ].filter(Boolean);
+    const isInTicketCategory = channel.parentId && categoryIds.includes(channel.parentId);
+    const nameMatch = /^(support|purchase|media)-/.exec(channel.name ?? '');
+    if (isInTicketCategory || nameMatch) {
+      const topic = channel.topic ?? '';
+      const idMatch = topic.match(/\((\d{15,25})\)\s*$/);
+      const parsedType = nameMatch?.[1] ?? 'support';
+      ticket = {
+        userId: idMatch?.[1] ?? null,
+        username: topic.replace(/^Ticket .* ouvert par\s+/, '').replace(/\s*\(\d+\)\s*$/, '') || 'client',
+        type: parsedType,
+        createdAt: new Date(channel.createdTimestamp ?? Date.now()).toISOString(),
+        lastOpenerActivityAt: new Date().toISOString(),
+        _reconstructed: true,
+      };
+    }
+  }
+
   if (!ticket) {
     return interaction.reply({
-      content: '⚠️ Ce salon n\'est pas un ticket géré par le bot.',
+      content: '⚠️ Ce salon n\'est pas un ticket géré par le bot (ni reconstructible depuis la catégorie/topic).',
       flags: MessageFlags.Ephemeral,
     });
   }
 
   const headSupportRoleId = env.HEAD_SUPPORT_ROLE_ID;
   const member = interaction.member;
-  const isOwner = interaction.user.id === ticket.userId;
+  const isOwner = ticket.userId && interaction.user.id === ticket.userId;
   const isStaff = member?.roles?.cache?.has?.(headSupportRoleId);
   if (!isOwner && !isStaff) {
     return interaction.reply({
@@ -292,7 +320,7 @@ export async function closeTicket(interaction, env) {
     transcript = null;
   }
 
-  if (transcript) {
+  if (transcript && ticket.userId) {
     try {
       const user = await interaction.client.users.fetch(ticket.userId);
       const dm = await user.createDM();
@@ -315,6 +343,20 @@ export async function closeTicket(interaction, env) {
         });
       } catch {}
     }
+  } else if (transcript && !ticket.userId) {
+    // Reconstructed ticket with unknown opener: DM transcript to the closer (staff) instead
+    try {
+      const user = interaction.user;
+      const dm = await user.createDM();
+      await dm.send({
+        content: `🔒 Ticket fermé (opener inconnu — reconstruit depuis la catégorie). Transcript :`,
+        files: [
+          new AttachmentBuilder(Buffer.from(transcript, 'utf8'), {
+            name: `transcript-${channel.name}-${Date.now()}.html`,
+          }),
+        ],
+      });
+    } catch {}
   }
 
   dropTicket(channel.id);

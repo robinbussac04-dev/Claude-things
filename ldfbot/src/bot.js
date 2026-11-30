@@ -78,16 +78,10 @@ export async function startBot(token, { guildId, commandEnv, onReady } = {}) {
     } catch (e) {
       console.warn('[filters] error:', e.message);
     }
-    // XP (independent, ignores short <5 char messages)
+    // XP accumulated silently in background (no channel announce on level-up).
+    // /rank and /leaderboard still work if you want to check it.
     if ((msg.content ?? '').trim().length >= 5) {
-      try {
-        const lvlUp = addXp(msg.author.id, msg.author.tag);
-        if (lvlUp) {
-          try {
-            await msg.channel.send(`🎉 <@${msg.author.id}> passe **niveau ${lvlUp.level}** !`);
-          } catch {}
-        }
-      } catch {}
+      try { addXp(msg.author.id, msg.author.tag); } catch {}
     }
   });
 
