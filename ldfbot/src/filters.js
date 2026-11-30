@@ -21,16 +21,12 @@ function pushMsg(userId, content) {
   return filtered;
 }
 
-/* ---------- Banned words (silent timeout + log) ---------- */
-const BANNED_TIMEOUT_MS = 10 * 60 * 1000;
+/* ---------- Banned words (silent delete + log, no timeout) ---------- */
 
-// SILENT list: timeout + delete + log only (no channel reply)
-const SILENT_WORDS = [
+const BANNED_WORDS = [
+  // Custom
   'vibecode',
-];
-
-// INSULT list: timeout + delete + PUBLIC channel announce + log
-const INSULT_WORDS = [
+  // Insultes FR
   'pute', 'putes', 'putain', 'putains',
   'salope', 'salopes', 'catin',
   'encule', 'enculé', 'enculée', 'enculer', 'enculés', 'enculees', 'enculées',
@@ -50,8 +46,6 @@ const WORD_CHARS = 'a-zA-Z0-9àâäéèêëïîôöùûüçñÀÂÄÉÈÊËÏÎ�
 
 // FR acronym: ia / IA / Ia / iA (standalone)
 const AI_ACRONYM_FR = new RegExp(`(?<![${WORD_CHARS}])ia(?![${WORD_CHARS}])`, 'i');
-// EN acronym: ai / AI / Ai / aI (standalone) — exclude after apostrophe so "j'ai", "qu'ai", "n'ai" don't trigger
-const AI_ACRONYM_EN = new RegExp(`(?<![${WORD_CHARS}'’])ai(?![${WORD_CHARS}])`, 'i');
 // Dotted form: a.i / A.I. / a.i.
 const AI_DOTTED = /(?<![a-zA-Z0-9])a\.i\.?/i;
 
@@ -69,61 +63,31 @@ function escRx(s) {
 }
 
 function matchBanned(content) {
-  // Silent category first (AI-related + custom)
-  if (AI_ACRONYM_FR.test(content)) return { word: 'IA', category: 'silent' };
-  if (AI_ACRONYM_EN.test(content)) return { word: 'AI', category: 'silent' };
-  if (AI_DOTTED.test(content)) return { word: 'A.I.', category: 'silent' };
+  if (AI_ACRONYM_FR.test(content)) return 'IA';
+  if (AI_DOTTED.test(content)) return 'A.I.';
   for (const p of BANNED_PHRASES) {
     const rx = new RegExp(`(?<![${WORD_CHARS}])${escRx(p)}(?![${WORD_CHARS}])`, 'i');
-    if (rx.test(content)) return { word: p, category: 'silent' };
+    if (rx.test(content)) return p;
   }
-  for (const w of SILENT_WORDS) {
+  for (const w of BANNED_WORDS) {
     const rx = new RegExp(`(?<![${WORD_CHARS}])${escRx(w)}(?![${WORD_CHARS}])`, 'i');
-    if (rx.test(content)) return { word: w, category: 'silent' };
-  }
-  // Insults — public call-out
-  for (const w of INSULT_WORDS) {
-    const rx = new RegExp(`(?<![${WORD_CHARS}])${escRx(w)}(?![${WORD_CHARS}])`, 'i');
-    if (rx.test(content)) return { word: w, category: 'insult' };
+    if (rx.test(content)) return w;
   }
   return null;
 }
 
 async function checkBannedWords(msg, env) {
   const content = msg.content ?? '';
-  const match = matchBanned(content);
-  if (!match) return false;
-  const { word, category } = match;
-  // Delete the message
+  const word = matchBanned(content);
+  if (!word) return false;
+  // Silent delete, no timeout, no channel feedback
   try { await msg.delete(); } catch {}
-  // Timeout 10 min
-  try {
-    const member = await msg.guild.members.fetch(msg.author.id);
-    await member.timeout(
-      BANNED_TIMEOUT_MS,
-      category === 'insult' ? `Insulte: ${word}` : `Mot interdit: ${word}`
-    );
-  } catch (e) {
-    console.warn('[filters] banned word timeout failed:', e.message);
-  }
-  // Public channel call-out for insults only
-  if (category === 'insult') {
-    try {
-      await msg.channel.send({
-        content: `🔇 <@${msg.author.id}> a été **timeout 10 minutes pour insulte**.`,
-        allowedMentions: { users: [msg.author.id] },
-      });
-    } catch (e) {
-      console.warn('[filters] public call-out send failed:', e.message);
-    }
-  }
   // Audit (always)
   auditRecord('word_ban', {
     user: { id: msg.author.id, tag: msg.author.tag },
     channelId: msg.channel.id,
     channelName: msg.channel.name,
     word,
-    category,
     content: content.slice(0, 500),
   });
   // Mod log channel (if configured)
@@ -131,20 +95,14 @@ async function checkBannedWords(msg, env) {
     try {
       const ch = await msg.client.channels.fetch(env.MOD_LOG_CHANNEL_ID);
       const safe = content.slice(0, 900).replace(/```/g, '`‌``');
-      const title = category === 'insult'
-        ? '🤬 Timeout — insulte'
-        : '🔇 Timeout silencieux — mot interdit';
-      const color = category === 'insult' ? 0xff4d4d : 0xe74c3c;
       const embed = new EmbedBuilder()
-        .setTitle(title)
-        .setColor(color)
+        .setTitle('🗑️ Message supprimé — mot interdit')
+        .setColor(0xe74c3c)
         .addFields(
           { name: 'User', value: `<@${msg.author.id}>\n\`${msg.author.tag}\``, inline: true },
           { name: 'Mot déclencheur', value: `\`${word}\``, inline: true },
-          { name: 'Catégorie', value: category, inline: true },
           { name: 'Salon', value: `<#${msg.channel.id}>`, inline: true },
           { name: 'Message', value: '```' + safe + '```' },
-          { name: 'Durée', value: '10 minutes', inline: true },
         )
         .setTimestamp(new Date());
       await ch.send({ embeds: [embed] });
