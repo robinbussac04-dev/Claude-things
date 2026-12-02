@@ -13,6 +13,14 @@ Not for production. Research / learning project.
 
 Work in progress. See the roadmap below.
 
+## Automated setup
+
+See [`AGENT_SETUP.md`](AGENT_SETUP.md) for a step-by-step runbook that an
+agent with admin on the dev box can follow unattended: preflight, disable
+Hyper-V, install VS + WDK + WinDbg + VMware + Sysinternals, configure BCD,
+create the target VM, build, deploy, run M1 end to end. All scripts live
+under [`scripts/`](scripts/README.md).
+
 ## Roadmap
 
 | ID  | Milestone                                | Done |

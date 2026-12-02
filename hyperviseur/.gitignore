@@ -58,6 +58,16 @@ tools/vmware/*.vmss
 tools/vmware/*.nvram
 tools/vmware/vmware.log
 
+# Secrets, keys, certs, ISOs, downloaded installers
+secrets/
+build/
+*.iso
+*.msi
+*.pfx
+*.vhd
+*.vhdx
+*.vmdk
+
 # Editor
 *.swp
 .idea/
