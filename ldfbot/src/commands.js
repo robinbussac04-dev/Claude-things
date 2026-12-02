@@ -183,6 +183,8 @@ async function processRedeem(interaction, env, rawKey) {
     status: result.status ?? null,
     expires_at: result.expires_at ?? null,
     days_remaining: result.days_remaining ?? null,
+    product: result._product ?? null,
+    product_label: result._label ?? null,
   });
 
   if (env.REDEEM_LOG_CHANNEL_ID) {
@@ -195,6 +197,7 @@ async function processRedeem(interaction, env, rawKey) {
           { name: 'User', value: `<@${interaction.user.id}>\n\`${interaction.user.tag}\``, inline: true },
           { name: 'Key', value: '`' + maskKey(key) + '`', inline: true },
           { name: 'Status', value: String(result.status ?? 'ACTIVE'), inline: true },
+          { name: 'Produit', value: String(result._label ?? result._product ?? 'default'), inline: true },
         )
         .setTimestamp(new Date());
       if (result.expires_at) embed.addFields({ name: 'Expires', value: String(result.expires_at), inline: true });
@@ -323,18 +326,20 @@ async function handleMyKey(interaction, env) {
       let status = k.status ?? 'ACTIVE';
       let expires = k.expires_at ?? '—';
       let daysLeft = k.days_remaining;
+      let product = k.product_label ?? k.product ?? 'default';
       if (getPWF()) {
         try {
-          const res = await checkKey(k.license_key);
+          const res = await checkKey(k.license_key, k.product ?? null);
           if (res) {
             status = res.status ?? status;
             expires = res.expires_at ?? expires;
             daysLeft = res.days_remaining ?? daysLeft;
+            if (res._label || res._product) product = res._label ?? res._product ?? product;
           }
         } catch {}
       }
       const em = status && String(status).toLowerCase() === 'active' ? '🟢' : '🔴';
-      return `${em} \`${masked}\` — statut: **${status}** · expire: **${expires}**${daysLeft != null ? ` (${daysLeft}j restants)` : ''}`;
+      return `${em} **${product}** — \`${masked}\` · statut: **${status}** · expire: **${expires}**${daysLeft != null ? ` (${daysLeft}j restants)` : ''}`;
     })
   );
   const embed = new EmbedBuilder()

@@ -88,15 +88,19 @@ export async function handleResetButton(interaction, env) {
     }
   }
 
-  // Fire a reset for every linked key
+  // Fire a reset for every linked key, using the stored product when available
   const results = [];
   for (const k of keys) {
     try {
-      const res = await requestHwidReset(k.license_key, `Discord user ${interaction.user.tag} (${userId})`);
+      const res = await requestHwidReset(
+        k.license_key,
+        k.product ?? null,
+        `Discord user ${interaction.user.tag} (${userId})`
+      );
       const ok = res && (res.success === true || res.status === 'ok' || res.status === 'success' || res.message?.toLowerCase?.().includes('success'));
-      results.push({ key: k.license_key, ok, raw: res });
+      results.push({ key: k.license_key, product: k.product_label ?? k.product ?? res?._label ?? res?._product ?? 'default', ok, raw: res });
     } catch (e) {
-      results.push({ key: k.license_key, ok: false, error: e.message });
+      results.push({ key: k.license_key, product: k.product_label ?? k.product ?? 'default', ok: false, error: e.message });
     }
   }
 
@@ -112,9 +116,9 @@ export async function handleResetButton(interaction, env) {
   }
 
   const lines = results.map((r) => {
-    if (r.ok) return `✅ \`${maskKey(r.key)}\` — reset OK`;
+    if (r.ok) return `✅ **${r.product}** — \`${maskKey(r.key)}\` reset OK`;
     const detail = r.error || r.raw?.message || r.raw?.error_code || 'échec';
-    return `❌ \`${maskKey(r.key)}\` — ${detail}`;
+    return `❌ **${r.product}** — \`${maskKey(r.key)}\` — ${detail}`;
   });
 
   const embed = new EmbedBuilder()
