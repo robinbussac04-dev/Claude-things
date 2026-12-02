@@ -22,3 +22,11 @@ export async function checkKey(key) {
   if (!client) throw new Error('PWF not initialized');
   return client.checkKey(key);
 }
+
+export async function requestHwidReset(key, reason = 'Discord user requested HWID reset') {
+  if (!client) throw new Error('PWF not initialized');
+  // The vendor SDK reads this.licenseKey synchronously into the request body,
+  // so setting it right before the call is safe even under moderate concurrency.
+  client.licenseKey = key;
+  return client.requestHwidReset(reason);
+}

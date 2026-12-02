@@ -15,6 +15,7 @@ import { findByKey, findByUser, record } from './redemptions.js';
 import { enterGiveaway } from './giveaways.js';
 import { buildPanelPayload, openTicket, closeTicket, listOpenTickets } from './tickets.js';
 import { getRank, leaderboard } from './levels.js';
+import { buildPanelPayload as buildHwidPanel, handleResetButton as handleHwidReset } from './hwid.js';
 
 export const commandDefs = [
   new SlashCommandBuilder()
@@ -60,6 +61,11 @@ export const commandDefs = [
   new SlashCommandBuilder()
     .setName('leaderboard')
     .setDescription('Top 10 des membres les plus actifs')
+    .toJSON(),
+  new SlashCommandBuilder()
+    .setName('hwid-panel')
+    .setDescription('Poster le panel HWID reset dans ce salon (admin)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild.toString())
     .toJSON(),
 ];
 
@@ -422,6 +428,9 @@ export async function handleInteraction(interaction, env) {
     if (interaction.customId === 'redeem:open') {
       return showRedeemModal(interaction);
     }
+    if (interaction.customId === 'hwid:reset') {
+      return handleHwidReset(interaction, env);
+    }
     return;
   }
   if (interaction.isModalSubmit()) {
@@ -448,7 +457,17 @@ export async function handleInteraction(interaction, env) {
       return handleRank(interaction);
     case 'leaderboard':
       return handleLeaderboard(interaction);
+    case 'hwid-panel':
+      return handleHwidPanel(interaction);
   }
+}
+
+async function handleHwidPanel(interaction) {
+  if (!interaction.guild) {
+    return interaction.reply({ content: 'Commande dispo uniquement sur le serveur.', flags: MessageFlags.Ephemeral });
+  }
+  await interaction.reply({ content: '✅ Panel HWID reset posté.', flags: MessageFlags.Ephemeral });
+  await interaction.channel.send(buildHwidPanel());
 }
 
 export async function registerCommands(client, guildId) {

@@ -36,6 +36,8 @@ const {
   EXPIRY_LOG_CHANNEL_ID,
   RENEW_URL,
   TICKET_INACTIVITY_HOURS,
+  HWID_RESET_LOG_CHANNEL_ID,
+  HWID_COOLDOWN_HOURS,
 } = process.env;
 
 const verifyRemoveRoleIds = String(VERIFY_REMOVE_ROLE_IDS ?? '')
@@ -83,6 +85,8 @@ startBot(DISCORD_TOKEN, {
     TICKET_CATEGORY_MEDIA,
     OWNER_ROLE_ID,
     MOD_LOG_CHANNEL_ID,
+    HWID_RESET_LOG_CHANNEL_ID,
+    HWID_COOLDOWN_HOURS,
   },
   onReady: () => {
     restoreTimers({ logChannelId: GIVEAWAY_LOG_CHANNEL_ID });
