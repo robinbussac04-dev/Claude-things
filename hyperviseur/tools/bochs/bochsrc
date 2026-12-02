@@ -1,0 +1,37 @@
+# Bochs configuration for VMX-aware hypervisor debugging.
+#
+# Requires Bochs built with: --enable-vmx=2 --enable-x86-64 --enable-smp
+#                            --enable-pci --enable-cpu-level=6 --enable-avx
+#                            --enable-debugger --enable-debugger-gui
+#                            --enable-disasm
+#
+# Drop a Windows 10 installer image at ./images/win10.img and ./images/win10.iso
+# before running. Use `bochs -q -f bochsrc` from this directory.
+
+romimage:   file=$BXSHARE/BIOS-bochs-latest
+vgaromimage: file=$BXSHARE/VGABIOS-lgpl-latest
+
+cpu: model=corei7_haswell_4770, count=1:1:1, ips=50000000, reset_on_triple_fault=0
+cpuid: level=6, mmx=1, apic=xapic, sep=1, aes=1, xsave=1, movbe=1, vmx=2, x86_64=1
+
+memory: guest=4096, host=4096
+
+ata0: enabled=1, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14
+ata0-master: type=disk, path="images/win10.img", mode=flat
+ata0-slave:  type=cdrom, path="images/win10.iso", status=inserted
+
+boot: disk, cdrom
+
+clock: sync=slowdown, time0=local
+mouse: enabled=1
+keyboard: type=mf, serial_delay=250, paste_delay=100000, user_shortcut=none
+display_library: x, options="gui_debug"
+
+log: bochs.log
+panic:   action=ask
+error:   action=report
+info:    action=report
+debug:   action=ignore
+
+# Serial on COM1 piped to a file, so a WinDbg-less kernel printf can land here.
+com1: enabled=1, mode=file, dev=com1.out

@@ -1,0 +1,12 @@
+# Append these lines to the target VM's .vmx file (close VMware first).
+# They enable nested VT-x + EPT, hide the outer VMware hypervisor CPUID leaf
+# so the guest doesn't think it's already virtualised, and let perf counters
+# through.
+
+vhv.enable = "TRUE"
+hypervisor.cpuid.v0 = "FALSE"
+vpmc.enable = "TRUE"
+
+# Recommended, not strictly required:
+monitor.virtual_exec = "hardware"
+monitor.virtual_mmu  = "hardware"

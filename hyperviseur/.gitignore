@@ -1,0 +1,65 @@
+# Visual Studio
+.vs/
+*.vcxproj.user
+*.suo
+*.user
+*.sln.docstates
+*.aps
+*.ncb
+*.opendatabase
+*.VC.db
+*.VC.VC.opendb
+
+# Build outputs
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ARM64/
+[Bb]in/
+[Oo]bj/
+build/
+out/
+
+# WDK / driver outputs
+*.sys
+*.pdb
+*.cat
+*.inf.bak
+*.cer
+*.pfx
+*.wtl
+*.pri
+*_aarch64/
+*_amd64/
+*_x86/
+
+# Signing
+*.p7s
+*.cer
+
+# Logs / dumps
+*.log
+*.dmp
+*.wer
+WER*
+MEMORY.DMP
+
+# Bochs
+tools/bochs/images/*.img
+tools/bochs/*.log
+tools/bochs/parport.out
+
+# VMware
+tools/vmware/*.vmdk
+tools/vmware/*.vmx.lck
+tools/vmware/*.vmem
+tools/vmware/*.vmss
+tools/vmware/*.nvram
+tools/vmware/vmware.log
+
+# Editor
+*.swp
+.idea/
+.vscode/
+*.orig
