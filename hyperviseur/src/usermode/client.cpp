@@ -83,12 +83,25 @@ int CmdVmxCheck(HANDLE h) {
     return 0;
 }
 
+int CmdSimple(HANDLE h, DWORD code, const char* label) {
+    DWORD got = 0;
+    if (!DeviceIoControl(h, code, nullptr, 0, nullptr, 0, &got, nullptr)) {
+        std::fprintf(stderr, "[hvctl] %s ioctl failed: %lu\n",
+                     label, GetLastError());
+        return 1;
+    }
+    std::printf("%s ok\n", label);
+    return 0;
+}
+
 void Usage() {
     std::printf(
         "usage: hvctl <command>\n"
         "commands:\n"
         "  ping         handshake with the driver\n"
-        "  vmx-check    dump VMX capabilities for the current LP\n");
+        "  vmx-check    dump VMX capabilities for the current LP\n"
+        "  start-vmx    VMXON on every LP, VMCS setup (no VMLAUNCH yet)\n"
+        "  stop-vmx     VMXOFF on every LP\n");
 }
 
 }  // namespace
@@ -109,6 +122,10 @@ int main(int argc, char** argv) {
         rc = CmdPing(h);
     } else if (std::strcmp(argv[1], "vmx-check") == 0) {
         rc = CmdVmxCheck(h);
+    } else if (std::strcmp(argv[1], "start-vmx") == 0) {
+        rc = CmdSimple(h, HV_IOCTL_START_VMX, "start-vmx");
+    } else if (std::strcmp(argv[1], "stop-vmx") == 0) {
+        rc = CmdSimple(h, HV_IOCTL_STOP_VMX, "stop-vmx");
     } else {
         Usage();
     }

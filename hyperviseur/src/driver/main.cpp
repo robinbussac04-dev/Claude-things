@@ -7,6 +7,9 @@
 #include <ntddk.h>
 
 #include "vmx/vmx_check.h"
+#include "vmx/vmxon.h"
+#include "vmx/vmcs_setup.h"
+#include "vmx/vcpu.h"
 #include "../shared/hypercall_ids.h"
 
 namespace {
@@ -60,10 +63,35 @@ NTSTATUS DispatchDeviceControl(PDEVICE_OBJECT, PIRP irp) {
                            NT_SUCCESS(st) ? sizeof(*out) : 0);
     }
 
-    case HV_IOCTL_START_VMX:
-    case HV_IOCTL_STOP_VMX:
-        // Reserved for milestones M2+.
-        return CompleteIrp(irp, STATUS_NOT_IMPLEMENTED, 0);
+    case HV_IOCTL_START_VMX: {
+        // M2: VMXON on every logical processor. VMCS setup (M3) is attempted
+        // for every LP that successfully entered VMX root mode, but VMLAUNCH
+        // itself is not executed yet; that lives behind vmlaunch.asm which
+        // waits on M2 validation.
+        NTSTATUS st = hv::vmx::EnterVmxOnAll();
+        if (!NT_SUCCESS(st)) {
+            return CompleteIrp(irp, st, 0);
+        }
+        // Per-LP VMCS setup (no launch). Any failure here does not tear
+        // down VMX; the caller can stop it with HV_IOCTL_STOP_VMX.
+        for (ULONG i = 0; i < hv::vmx::g_vcpus.count; ++i) {
+            PROCESSOR_NUMBER pn{};
+            if (!NT_SUCCESS(KeGetProcessorNumberFromIndex(i, &pn))) continue;
+            GROUP_AFFINITY ga{}; ga.Group = pn.Group; ga.Mask = AFFINITY_MASK(pn.Number);
+            GROUP_AFFINITY prev{};
+            KeSetSystemGroupAffinityThread(&ga, &prev);
+            NTSTATUS s2 = hv::vmx::SetupVmcs(&hv::vmx::g_vcpus.vcpus[i]);
+            DbgPrintEx(DPFLTR_IHVDRIVER_ID, DPFLTR_INFO_LEVEL,
+                       "[hv] SetupVmcs LP %lu -> 0x%x\n", i, s2);
+            KeRevertToUserGroupAffinityThread(&prev);
+        }
+        return CompleteIrp(irp, STATUS_SUCCESS, 0);
+    }
+
+    case HV_IOCTL_STOP_VMX: {
+        hv::vmx::ExitVmxOnAll();
+        return CompleteIrp(irp, STATUS_SUCCESS, 0);
+    }
 
     default:
         return CompleteIrp(irp, STATUS_INVALID_DEVICE_REQUEST, 0);
@@ -71,6 +99,11 @@ NTSTATUS DispatchDeviceControl(PDEVICE_OBJECT, PIRP irp) {
 }
 
 void DriverUnload(PDRIVER_OBJECT driver) {
+    // If an interactive user-mode client forgot to stop VMX, do it here
+    // before freeing anything underneath it.
+    hv::vmx::ExitVmxOnAll();
+    hv::vmx::FreeAll();
+
     IoDeleteSymbolicLink(&kSymbolicLink);
     if (g_device) {
         IoDeleteDevice(g_device);
@@ -119,6 +152,18 @@ extern "C" NTSTATUS DriverEntry(PDRIVER_OBJECT driver,
     // Run M1 immediately so we see the result in DbgView even before any
     // usermode client connects.
     (void)hv::vmx::CheckAllProcessors();
+
+    // Pre-allocate all per-LP VMX regions at load time. Failing here aborts
+    // the load; we don't want to discover we're out of NonPagedPool mid-run.
+    st = hv::vmx::AllocateAll();
+    if (!NT_SUCCESS(st)) {
+        DbgPrintEx(DPFLTR_IHVDRIVER_ID, DPFLTR_ERROR_LEVEL,
+                   "[hv] vmx::AllocateAll: 0x%x\n", st);
+        IoDeleteSymbolicLink(&kSymbolicLink);
+        IoDeleteDevice(g_device);
+        g_device = nullptr;
+        return st;
+    }
 
     return STATUS_SUCCESS;
 }

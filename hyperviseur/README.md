@@ -25,10 +25,11 @@ under [`scripts/`](scripts/README.md).
 
 | ID  | Milestone                                | Done |
 |-----|------------------------------------------|------|
-| M0  | KMDF skeleton + IOCTL ping               |      |
-| M1  | VT-x capability checks (CPUID, MSR, CR4) |      |
-| M2  | `VMXON` on every logical processor       |      |
-| M3  | VMCS init + successful `VMLAUNCH`        |      |
+| M0  | KMDF skeleton + IOCTL ping               | code |
+| M1  | VT-x capability checks (CPUID, MSR, CR4) | code |
+| M2  | `VMXON` on every logical processor       | code |
+| M3a | VMCS field init (controls, host, guest)  | code |
+| M3b | `VMLAUNCH` trampoline + VMEXIT skeleton  | TODO |
 | M4  | CPUID VMEXIT handler (fingerprint leaf)  |      |
 | M5  | `VMCALL` hypercall (ping / version)      |      |
 | M6  | EPT identity mapping (2 MB pages)        |      |

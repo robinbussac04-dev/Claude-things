@@ -62,12 +62,30 @@
 
   <ItemGroup>
     <ClCompile Include="..\..\src\driver\main.cpp" />
+    <ClCompile Include="..\..\src\driver\mem\pool.cpp" />
     <ClCompile Include="..\..\src\driver\vmx\vmx_check.cpp" />
+    <ClCompile Include="..\..\src\driver\vmx\vmxon.cpp" />
+    <ClCompile Include="..\..\src\driver\vmx\vmcs_setup.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\driver\arch\intrin.h" />
+    <ClInclude Include="..\..\src\driver\mem\pool.h" />
+    <ClInclude Include="..\..\src\driver\vmx\vcpu.h" />
+    <ClInclude Include="..\..\src\driver\vmx\vmcs_fields.h" />
+    <ClInclude Include="..\..\src\driver\vmx\vmcs_setup.h" />
     <ClInclude Include="..\..\src\driver\vmx\vmx_check.h" />
+    <ClInclude Include="..\..\src\driver\vmx\vmxon.h" />
     <ClInclude Include="..\..\src\shared\hypercall_ids.h" />
   </ItemGroup>
+  <ItemGroup>
+    <MASM Include="..\..\src\driver\arch\asm.asm" />
+  </ItemGroup>
+  <ImportGroup Label="ExtensionSettings">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
+  </ImportGroup>
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
+  </ImportGroup>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
