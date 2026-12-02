@@ -71,10 +71,11 @@ export const commandDefs = [
 
 export function buildRedeemPanelPayload() {
   const embed = new EmbedBuilder()
-    .setTitle('🔑 Redeem ta clé de licence')
+    .setTitle('🔑 LDF Devs — Gestion de licence')
     .setDescription(
-      'Clique sur le bouton ci-dessous pour entrer ta clé de licence.\n' +
-        'Si elle est valide, tu recevras le rôle **Customer** automatiquement.'
+      '**🔑 Redeem** — Entre ta clé de licence pour recevoir le rôle **Customer**.\n' +
+      '**🔁 Reset HWID** — Reset ton HWID sur toutes tes clés déjà associées.\n\n' +
+      '⏱️ Reset HWID limité à **1 fois toutes les 24h** par compte.'
     )
     .setColor(0xd9304a)
     .setFooter({ text: 'LDF Devs • PWF Auth' });
@@ -83,7 +84,12 @@ export function buildRedeemPanelPayload() {
       .setCustomId('redeem:open')
       .setLabel('Redeem')
       .setEmoji('🔑')
-      .setStyle(ButtonStyle.Primary)
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId('hwid:reset')
+      .setLabel('Reset HWID')
+      .setEmoji('🔁')
+      .setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row] };
 }
